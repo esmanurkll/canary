@@ -1,122 +1,92 @@
+
+import { Signal } from '../types.js';
 import { TokenInfo } from './tokenInfo.js';
 import { TopHoldersResult } from './holders.js';
 
-export interface RiskSignal {
-  code: string;
-  severity: 'low' | 'medium' | 'high';
-  message: string;
-  points: number;
-}
-
 export interface ScoreResult {
-  score: number; // 0 (en güvenli) - 100 (en yüksek risk)
-  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-  signals: RiskSignal[];
+  score: number;
+  signals: Signal[];
 }
 
 export function calculateRiskScore(
   tokenInfo: TokenInfo,
   holdersResult: TopHoldersResult
 ): ScoreResult {
-  const signals: RiskSignal[] = [];
+  const signals: Signal[] = [];
   let rawScore = 0;
 
-  // 1. Yönetim Anahtarı (Admin Key) Kontrolü
-  if (tokenInfo.hasAdminKey) {
-    const pts = 20;
-    rawScore += pts;
-    signals.push({
-      code: 'ADMIN_KEY_PRESENT',
-      severity: 'high',
-      message: 'Token üzerinde aktif Admin Key bulunuyor (ayarlar sonradan değiştirilebilir).',
-      points: pts,
-    });
-  }
+  // 1. Admin Key Kontrolü
+  signals.push({
+    name: 'admin_key',
+    value: tokenInfo.hasAdminKey,
+    risk: tokenInfo.hasAdminKey ? 'high' : 'low',
+    explanation: tokenInfo.hasAdminKey
+      ? 'Active Admin Key allows token properties to be modified.'
+      : 'No Admin Key present; token configuration is immutable.',
+  });
+  if (tokenInfo.hasAdminKey) rawScore += 20;
 
-  // 2. Arz Basma Anahtarı (Supply Key / Sınırsız Mint Riski)
-  if (tokenInfo.hasSupplyKey) {
-    const pts = 20;
-    rawScore += pts;
-    signals.push({
-      code: 'SUPPLY_KEY_PRESENT',
-      severity: 'high',
-      message: 'Token üzerinde Supply Key aktif (ekip dilediği zaman yeni token basabilir).',
-      points: pts,
-    });
-  }
+  // 2. Supply Key Kontrolü
+  signals.push({
+    name: 'supply_key',
+    value: tokenInfo.hasSupplyKey,
+    risk: tokenInfo.hasSupplyKey ? 'high' : 'low',
+    explanation: tokenInfo.hasSupplyKey
+      ? 'Active Supply Key allows unlimited new tokens to be minted.'
+      : 'No Supply Key present; token supply cannot be inflated.',
+  });
+  if (tokenInfo.hasSupplyKey) rawScore += 20;
 
-  // 3. Hesap Dondurma (Freeze Key) Kontrolü
-  if (tokenInfo.hasFreezeKey) {
-    const pts = 10;
-    rawScore += pts;
-    signals.push({
-      code: 'FREEZE_KEY_PRESENT',
-      severity: 'medium',
-      message: 'Freeze Key aktif (kullanıcı cüzdanları dondurulabilir).',
-      points: pts,
-    });
-  }
+  // 3. Freeze Key Kontrolü
+  signals.push({
+    name: 'freeze_key',
+    value: tokenInfo.hasFreezeKey,
+    risk: tokenInfo.hasFreezeKey ? 'medium' : 'low',
+    explanation: tokenInfo.hasFreezeKey
+      ? 'Active Freeze Key allows holder accounts to be frozen.'
+      : 'No Freeze Key present.',
+  });
+  if (tokenInfo.hasFreezeKey) rawScore += 10;
 
-  // 4. Token Silme (Wipe Key) Kontrolü
-  if (tokenInfo.hasWipeKey) {
-    const pts = 15;
-    rawScore += pts;
-    signals.push({
-      code: 'WIPE_KEY_PRESENT',
-      severity: 'high',
-      message: 'Wipe Key aktif (cüzdanlardaki bakiyeler silinebilir).',
-      points: pts,
-    });
-  }
+  // 4. Wipe Key Kontrolü
+  signals.push({
+    name: 'wipe_key',
+    value: tokenInfo.hasWipeKey,
+    risk: tokenInfo.hasWipeKey ? 'high' : 'low',
+    explanation: tokenInfo.hasWipeKey
+      ? 'Active Wipe Key allows balances to be burned from user accounts.'
+      : 'No Wipe Key present.',
+  });
+  if (tokenInfo.hasWipeKey) rawScore += 15;
 
-  // 5. En Büyük 10 Cüzdan Yoğunluğu (Top 10 Holders Share)
+  // 5. İlk 10 Cüzdan Yoğunluğu
   const share = holdersResult.top10SharePercent;
-  if (share >= 80) {
-    const pts = 30;
-    rawScore += pts;
-    signals.push({
-      code: 'EXTREME_WHALE_CONCENTRATION',
-      severity: 'high',
-      message: `En büyük 10 cüzdan toplam arzın %${share.toFixed(2)} kadarını tutuyor.`,
-      points: pts,
-    });
-  } else if (share >= 50) {
-    const pts = 15;
-    rawScore += pts;
-    signals.push({
-      code: 'HIGH_WHALE_CONCENTRATION',
-      severity: 'medium',
-      message: `En büyük 10 cüzdan toplam arzın %${share.toFixed(2)} kadarını tutuyor.`,
-      points: pts,
-    });
-  }
+  const holderRisk = share >= 80 ? 'high' : share >= 50 ? 'medium' : 'low';
+  signals.push({
+    name: 'top_10_holders_percent',
+    value: share,
+    risk: holderRisk,
+    explanation: `Top 10 wallets hold ${share.toFixed(2)}% of the total supply.`,
+  });
+  if (share >= 80) rawScore += 30;
+  else if (share >= 50) rawScore += 15;
 
   // 6. Sıfır Arz Kontrolü
-  if (BigInt(tokenInfo.totalSupply || '0') === 0n) {
-    const pts = 15;
-    rawScore += pts;
-    signals.push({
-      code: 'ZERO_SUPPLY',
-      severity: 'medium',
-      message: 'Token toplam arzı 0 görünüyor.',
-      points: pts,
-    });
-  }
+  const isZeroSupply = BigInt(tokenInfo.totalSupply || '0') === 0n;
+  signals.push({
+    name: 'zero_supply',
+    value: isZeroSupply,
+    risk: isZeroSupply ? 'medium' : 'low',
+    explanation: isZeroSupply
+      ? 'Token has zero total supply.'
+      : `Token has active supply of ${tokenInfo.totalSupply}.`,
+  });
+  if (isZeroSupply) rawScore += 15;
 
   const score = Math.min(100, Math.max(0, rawScore));
 
-  let riskLevel: ScoreResult['riskLevel'] = 'LOW';
-  if (score >= 75) {
-    riskLevel = 'CRITICAL';
-  } else if (score >= 50) {
-    riskLevel = 'HIGH';
-  } else if (score >= 25) {
-    riskLevel = 'MEDIUM';
-  }
-
   return {
     score,
-    riskLevel,
     signals,
   };
 }

@@ -1,29 +1,27 @@
-import { fetchTokenInfo, TokenInfo } from './tokenInfo.js';
-import { calculateTopHolderShare, TopHoldersResult } from './holders.js';
-import { calculateRiskScore, ScoreResult } from './score.js';
 
-export interface TokenAnalysisReport {
-  tokenId: string;
-  tokenInfo: TokenInfo;
-  holders: TopHoldersResult;
-  risk: ScoreResult;
-  analyzedAt: string;
-}
+import { TokenReport } from '../types.js';
+import { fetchTokenInfo } from './tokenInfo.js';
+import { calculateTopHolderShare } from './holders.js';
+import { calculateRiskScore } from './score.js';
+import { generateSummaryWithCost } from './summary.js';
 
-export async function analyzeToken(tokenId: string): Promise<TokenAnalysisReport> {
+export async function analyzeToken(tokenId: string): Promise<TokenReport> {
   const tokenInfo = await fetchTokenInfo(tokenId);
   const holders = await calculateTopHolderShare(tokenId, tokenInfo.totalSupply);
-  const risk = calculateRiskScore(tokenInfo, holders);
+  const { score, signals } = calculateRiskScore(tokenInfo, holders);
+  const { summary, llmCostUsd } = await generateSummaryWithCost(tokenId, score, signals);
 
   return {
     tokenId: tokenInfo.tokenId,
-    tokenInfo,
-    holders,
-    risk,
-    analyzedAt: new Date().toISOString(),
+    score,
+    signals,
+    summary,
+    llmCostUsd,
+    generatedAt: new Date().toISOString(),
   };
 }
 
 export * from './tokenInfo.js';
 export * from './holders.js';
 export * from './score.js';
+export * from './summary.js';
