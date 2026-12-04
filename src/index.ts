@@ -1,13 +1,19 @@
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { config } from './config'
+import { createPaywall } from './payments/x402'
 import type { TokenReport } from './types'
 
 const app = new Hono()
 
 app.get('/health', (c) => c.json({ ok: true }))
 
-// Temporary fake report. It will be replaced by Mavi's analyzeToken().
+// In mock mode the paywall is off, so we can test without payments.
+if (!config.mock) {
+  app.use(createPaywall())
+}
+
+// Temporary fake report. It will be replaced by analyzeToken().
 function mockReport(tokenId: string): TokenReport {
   return {
     tokenId,
