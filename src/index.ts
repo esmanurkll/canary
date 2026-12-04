@@ -1,4 +1,5 @@
 import { serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { config } from './config'
 import { createPaywall } from './payments/x402'
@@ -28,7 +29,7 @@ app.get('/health', (c) => c.json({ ok: true }))
 app.get('/ledger', (c) => c.json(getLedger()))
 
 if (!config.mock) {
-  app.use(createPaywall())
+  app.use('/report/*', createPaywall())
 }
 
 app.get('/report/:tokenId', async (c) => {
@@ -52,6 +53,8 @@ app.get('/report/:tokenId', async (c) => {
 
   return c.json(report)
 })
+
+app.use('/*', serveStatic({ root: './public' }))
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`Canary is running on http://localhost:${info.port}`)

@@ -1,4 +1,3 @@
-
 import { TokenReport } from '../types.js';
 import { fetchTokenInfo } from './tokenInfo.js';
 import { calculateTopHolderShare } from './holders.js';
