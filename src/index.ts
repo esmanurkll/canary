@@ -46,15 +46,21 @@ app.get('/report/:tokenId', (c) => {
   const tokenId = c.req.param('tokenId')
   const report = mockReport(tokenId)
 
-  // The paywall (when on) has already accepted the payment at this point.
-  if (!config.mock) {
-    recordIncome(`Report for ${tokenId}`, config.reportPriceHbar)
-  }
-  recordExpense(`LLM summary for ${tokenId}`, report.llmCostUsd)
+  // With the paywall on, the payment was already accepted at this point.
+  // In mock mode there is no payment, so we record a simulated one.
+  recordIncome(
+    config.mock ? `Simulated payment for ${tokenId}` : `Report for ${tokenId}`,
+    config.reportPriceHbar,
+    config.mock,
+  )
+  recordExpense(`LLM summary for ${tokenId}`, report.llmCostUsd, config.mock)
 
   return c.json(report)
 })
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`Canary is running on http://localhost:${info.port}`)
+  if (config.mock) {
+    console.log('MOCK mode: payments are simulated, no real HBAR is used.')
+  }
 })
