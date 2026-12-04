@@ -3,8 +3,8 @@ import { paymentMiddleware, x402ResourceServer } from '@x402/hono'
 import { ExactHederaScheme } from '@x402/hedera/exact/server'
 import { config } from '../config'
 
-// Price of one report: 0.05 HBAR = 5,000,000 tinybars (1 HBAR = 100,000,000 tinybars)
-export const REPORT_PRICE_TINYBARS = '5000000'
+// 1 HBAR = 100,000,000 tinybars
+const priceInTinybars = String(Math.round(config.reportPriceHbar * 100_000_000))
 
 export function createPaywall() {
   const facilitator = new HTTPFacilitatorClient({
@@ -27,7 +27,7 @@ export function createPaywall() {
           scheme: 'exact',
           network: 'hedera:testnet',
           payTo: config.hedera.accountId,
-          price: { asset: '0.0.0', amount: REPORT_PRICE_TINYBARS },
+          price: { asset: '0.0.0', amount: priceInTinybars },
         },
         description: 'Canary token risk report',
         mimeType: 'application/json',

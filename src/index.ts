@@ -2,11 +2,15 @@ import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { config } from './config'
 import { createPaywall } from './payments/x402'
+import { getLedger, recordExpense, recordIncome } from './ledger/ledger'
 import type { TokenReport } from './types'
 
 const app = new Hono()
 
 app.get('/health', (c) => c.json({ ok: true }))
+
+// The live income/expense/profit table reads this.
+app.get('/ledger', (c) => c.json(getLedger()))
 
 // In mock mode the paywall is off, so we can test without payments.
 if (!config.mock) {
@@ -39,7 +43,16 @@ function mockReport(tokenId: string): TokenReport {
 }
 
 app.get('/report/:tokenId', (c) => {
-  return c.json(mockReport(c.req.param('tokenId')))
+  const tokenId = c.req.param('tokenId')
+  const report = mockReport(tokenId)
+
+  // The paywall (when on) has already accepted the payment at this point.
+  if (!config.mock) {
+    recordIncome(`Report for ${tokenId}`, config.reportPriceHbar)
+  }
+  recordExpense(`LLM summary for ${tokenId}`, report.llmCostUsd)
+
+  return c.json(report)
 })
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
