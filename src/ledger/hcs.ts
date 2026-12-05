@@ -25,44 +25,56 @@ async function readFeeHbar(transactionId: string): Promise<number | null> {
   return null
 }
 
-// Writes one sale (income, cost and decision data) to Canary's public HCS topic.
-async function publishSale(report: TokenReport, body: string, payment: Payment) {
+// Writes one entry to Canary's public HCS topic and books the network fee.
+async function writeEntry(entry: object, tokenId: string) {
   const key = PrivateKey.fromStringECDSA(config.hedera.privateKey.replace(/^0x/, ''))
   const client = Client.forTestnet().setOperator(config.hedera.accountId, key)
 
   try {
-    const message = JSON.stringify({
-      agent: 'canary',
-      type: 'sale',
-      tokenId: report.tokenId,
-      score: report.score,
-      incomeHbar: config.reportPriceHbar,
-      payer: payment.payer,
-      paymentTx: payment.transaction,
-      llmCostUsd: report.llmCostUsd,
-      reportHash: createHash('sha256').update(body).digest('hex'),
-      generatedAt: report.generatedAt,
-    })
     const response = await new TopicMessageSubmitTransaction()
       .setTopicId(topicId)
-      .setMessage(message)
+      .setMessage(JSON.stringify(entry))
       .execute(client)
     await response.getReceipt(client)
-    console.log(`[HCS] sale written: https://hashscan.io/testnet/topic/${topicId}`)
+    console.log(`[HCS] entry written: https://hashscan.io/testnet/topic/${topicId}`)
 
     const feeHbar = await readFeeHbar(response.transactionId.toString())
     if (feeHbar !== null) {
-      recordExpense(`HCS ledger fee (${feeHbar} HBAR) for ${report.tokenId}`, feeHbar * config.hbarUsdRate)
+      recordExpense(`HCS ledger fee (${feeHbar} HBAR) for ${tokenId}`, feeHbar * config.hbarUsdRate)
     }
   } finally {
     client.close()
   }
 }
 
+// Not awaited by callers: the customer does not wait for the ledger write.
+function publish(entry: object, tokenId: string) {
+  if (!topicId) return
+  void writeEntry(entry, tokenId).catch((err) =>
+    console.error('[HCS] not written:', err.message ?? err),
+  )
+}
+
+// A cost: Canary bought data it needs for a report.
+export function publishPurchase(tokenId: string, paymentTx: string) {
+  publish(
+    {
+      agent: 'canary',
+      type: 'purchase',
+      item: 'holder-data',
+      tokenId,
+      costHbar: config.dataProvider.priceHbar,
+      paymentTx,
+      generatedAt: new Date().toISOString(),
+    },
+    tokenId,
+  )
+}
+
 // Runs around the paywall, so it only writes after a payment has really settled.
 export const hcsLedger: MiddlewareHandler = async (c, next) => {
   await next()
-  if (config.mock || !topicId || c.res.status !== 200) return
+  if (config.mock || c.res.status !== 200) return
 
   try {
     const header = c.res.headers.get('payment-response')
@@ -71,9 +83,22 @@ export const hcsLedger: MiddlewareHandler = async (c, next) => {
     if (!payment.success) return
 
     const body = await c.res.clone().text()
-    // Not awaited: the customer does not wait for the ledger write.
-    void publishSale(JSON.parse(body) as TokenReport, body, payment).catch((err) =>
-      console.error('[HCS] not written:', err.message ?? err),
+    const report = JSON.parse(body) as TokenReport
+    // An income: one sale, with the decision data.
+    publish(
+      {
+        agent: 'canary',
+        type: 'sale',
+        tokenId: report.tokenId,
+        score: report.score,
+        incomeHbar: config.reportPriceHbar,
+        payer: payment.payer,
+        paymentTx: payment.transaction,
+        llmCostUsd: report.llmCostUsd,
+        reportHash: createHash('sha256').update(body).digest('hex'),
+        generatedAt: report.generatedAt,
+      },
+      report.tokenId,
     )
   } catch (err) {
     console.error('[HCS] could not read the payment:', err)
