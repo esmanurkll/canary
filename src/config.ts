@@ -4,7 +4,7 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   mock: process.env.MOCK === '1',
   // Price of one report, in HBAR
-  reportPriceHbar: 0.05,
+  reportPriceHbar: 0.15,
   // Demo exchange rate used only for the profit table (testnet HBAR has no real value)
   hbarUsdRate: Number(process.env.HBAR_USD_RATE ?? 0.05),
   hedera: {
