@@ -157,7 +157,24 @@
     .explorer-pill:hover {
       background: rgba(56, 189, 248, 0.18);
     }
-    .meta { font-size: 0.82rem; color: var(--muted); margin-top: 0.3rem; }
+    .ens-pill {
+      font-size: 0.78rem;
+      color: #a5f3fc;
+      background: rgba(14, 116, 144, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
     .score-pill {
       padding: 0.6rem 1.1rem;
       border-radius: 10px;
@@ -317,6 +334,22 @@
       `;
     }
 
+    function resolveEnsName(report) {
+      if (!report || typeof report !== 'object') return '';
+      const candidates = [
+        report.ensName,
+        report.ens,
+        report.customerEns,
+        report.payerEns,
+        report.customer && report.customer.ensName,
+        report.customer && report.customer.ens,
+        report.payer && report.payer.ensName,
+        report.payer && report.payer.ens
+      ];
+      const found = candidates.find((v) => typeof v === 'string' && v.trim().length > 0);
+      return found ? found.trim() : '';
+    }
+
     async function fetchReport() {
       const tokenId = document.getElementById('tokenInput').value.trim();
       const statusBox = document.getElementById('statusBox');
@@ -357,7 +390,16 @@
         `https://hashscan.io/testnet/token/${encodeURIComponent(report.tokenId)}`;
       const meta = document.getElementById('repMeta');
       meta.textContent =
-        `Generated: ${new Date(report.generatedAt).toLocaleString()} • AI Summary Cost: $${Number(report.llmCostUsd).toFixed(5)} `;
+        `Generated: ${new Date(report.generatedAt).toLocaleString()} • AI Summary Cost: $${Number(report.llmCostUsd).toFixed(5)}`;
+
+      const ensName = resolveEnsName(report);
+      if (ensName) {
+        const ensBadge = document.createElement('span');
+        ensBadge.className = 'ens-pill';
+        ensBadge.textContent = `ENS: ${ensName}`;
+        meta.append(ensBadge);
+      }
+
       if (report.paymentTx) {
         const link = document.createElement('a');
         link.className = 'proof-link';
