@@ -3,6 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { config } from './config'
 import { createPaywall } from './payments/x402'
+import { demoBuyReport, takeDemoSlot } from './payments/demoBuy'
 import { getLedger, recordExpense, recordIncome } from './ledger/ledger'
 import { hcsLedger } from './ledger/hcs'
 import { buildReport } from './report'
@@ -74,6 +75,31 @@ if (!config.mock) {
       return c.json({ error: 'Could not read holder data', detail: message }, 502)
     }
   })
+
+  // Live demo for visitors: our own customer wallet pays, so it is not revenue.
+  app.post('/demo/report/:tokenId', async (c) => {
+    const tokenId = c.req.param('tokenId')
+    if (!/^0\.0\.\d+$/.test(tokenId)) {
+      return c.json({ error: 'Enter a token ID like 0.0.1234' }, 400)
+    }
+    const limit = takeDemoSlot()
+    if (limit) return c.json({ error: limit }, 429)
+
+    try {
+      const res = await demoBuyReport(tokenId)
+      const body = (await res.json()) as Record<string, unknown>
+      if (!res.ok) return c.json(body, 502)
+
+      const header = res.headers.get('payment-response')
+      const paymentTx = header
+        ? (JSON.parse(Buffer.from(header, 'base64').toString()).transaction as string)
+        : null
+      return c.json({ ...body, paymentTx })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error'
+      return c.json({ error: 'Demo purchase failed', detail: message }, 502)
+    }
+  })
 }
 
 app.get('/report/:tokenId', async (c) => {
@@ -88,11 +114,13 @@ app.get('/report/:tokenId', async (c) => {
     return c.json({ error: 'Could not analyze this token', detail: message }, 502)
   }
 
-  recordIncome(
-    config.mock ? `Simulated payment for ${tokenId}` : `Report for ${tokenId}`,
-    config.reportPriceHbar,
-    config.mock,
-  )
+  const teamDemo = c.req.header('x-canary-demo') === '1'
+  const label = config.mock
+    ? `Simulated payment for ${tokenId}`
+    : teamDemo
+      ? `Team demo payment (not revenue) for ${tokenId}`
+      : `Report for ${tokenId}`
+  recordIncome(label, config.reportPriceHbar, config.mock, teamDemo)
   recordExpense(`LLM summary for ${tokenId}`, report.llmCostUsd, config.mock)
 
   return c.json(report)
