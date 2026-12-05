@@ -5,23 +5,48 @@ import { config } from './config'
 import { createPaywall } from './payments/x402'
 import { getLedger, recordExpense, recordIncome } from './ledger/ledger'
 import { buildReport } from './report'
+import { getMockToken } from './analysis/mock'
+import { calculateRiskScore } from './analysis/score'
+import { generateSummaryWithCost } from './analysis/summary'
+import { logDecisionToHcs } from './analysis/hcs'
 import type { TokenReport } from './types'
 
 const app = new Hono()
 
-// Fake report, used only in MOCK mode.
-function mockReport(tokenId: string): TokenReport {
-  return {
+// Report built from offline demo data, used only in MOCK mode.
+// It runs the same scoring code as a real report.
+async function mockReport(tokenId: string): Promise<TokenReport> {
+  const token = getMockToken(tokenId)
+  const { score, signals } = calculateRiskScore(
+    {
+      tokenId,
+      name: token.name,
+      symbol: token.symbol,
+      decimals: token.decimals,
+      totalSupply: token.totalSupply,
+      maxSupply: '0',
+      supplyType: 'INFINITE',
+      treasuryAccountId: '',
+      hasAdminKey: token.adminKey,
+      hasSupplyKey: token.supplyKey,
+      hasFreezeKey: token.freezeKey,
+      hasWipeKey: token.wipeKey,
+      hasPauseKey: token.pauseKey,
+      createdTimestamp: '',
+    },
+    { top10SharePercent: token.topHolderShare, topHolders: [] },
+  )
+  const { summary, llmCostUsd } = await generateSummaryWithCost(tokenId, score, signals)
+  const report: TokenReport = {
     tokenId,
-    score: 42,
-    signals: [
-      { name: 'ADMIN_KEY', value: 20, risk: 'medium', explanation: 'Token has an admin key.' },
-      { name: 'TOP10_SHARE', value: 22, risk: 'medium', explanation: 'Top 10 holders own a large share.' },
-    ],
-    summary: 'Mock report: medium risk.',
-    llmCostUsd: 0.002,
+    score,
+    signals,
+    summary,
+    llmCostUsd,
     generatedAt: new Date().toISOString(),
   }
+  await logDecisionToHcs(report)
+  return report
 }
 
 app.get('/health', (c) => c.json({ ok: true }))
@@ -37,7 +62,7 @@ app.get('/report/:tokenId', async (c) => {
 
   let report: TokenReport
   try {
-    report = config.mock ? mockReport(tokenId) : await buildReport(tokenId)
+    report = config.mock ? await mockReport(tokenId) : await buildReport(tokenId)
   } catch (err) {
     // An error status means the payment is not settled, so the customer is not charged.
     const message = err instanceof Error ? err.message : 'Unknown error'
