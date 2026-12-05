@@ -26,11 +26,19 @@ export async function generateSummaryWithCost(
   score: number,
   signals: Signal[]
 ): Promise<SummaryResult> {
-  // Mock modu aktifse veya LLM_API_KEY tanımlı değilse gerçekçi bir maliyetle yedek özet döndür
-  if (config.mock || !config.llmApiKey) {
+  // Mock modu aktifse simülasyon maliyetiyle yedek özet döndür
+  if (config.mock) {
     return {
       summary: buildFallbackSummary(tokenId, score, signals),
       llmCostUsd: 0.00012,
+    };
+  }
+
+  // LLM_API_KEY tanımlı değilse özete harcama yapılmadığı için gider 0
+  if (!config.llmApiKey) {
+    return {
+      summary: buildFallbackSummary(tokenId, score, signals),
+      llmCostUsd: 0,
     };
   }
 
@@ -70,6 +78,15 @@ export async function generateSummaryWithCost(
     };
 
     const rawText = data.choices?.[0]?.message?.content?.trim();
+
+    // LLM yanıt metni boş döndüyse özeti alınamamış say ve gideri 0 yaz
+    if (!rawText) {
+      return {
+        summary: buildFallbackSummary(tokenId, score, signals),
+        llmCostUsd: 0,
+      };
+    }
+
     const promptTokens = data.usage?.prompt_tokens ?? 180;
     const completionTokens = data.usage?.completion_tokens ?? 35;
 
@@ -78,13 +95,14 @@ export async function generateSummaryWithCost(
     );
 
     return {
-      summary: rawText || buildFallbackSummary(tokenId, score, signals),
+      summary: rawText,
       llmCostUsd,
     };
   } catch {
+    // LLM çağrısı başarısız olursa gider 0
     return {
       summary: buildFallbackSummary(tokenId, score, signals),
-      llmCostUsd: 0.00012,
+      llmCostUsd: 0,
     };
   }
 }
