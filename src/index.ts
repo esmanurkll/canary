@@ -7,6 +7,8 @@ import { getLedger, recordExpense, recordIncome } from './ledger/ledger'
 import { hcsLedger } from './ledger/hcs'
 import { buildReport } from './report'
 import { getMockToken } from './analysis/mock'
+import { fetchTokenInfo } from './analysis/tokenInfo'
+import { calculateTopHolderShare } from './analysis/holders'
 import { calculateRiskScore } from './analysis/score'
 import { generateSummaryWithCost } from './analysis/summary'
 import { logDecisionToHcs } from './analysis/hcs'
@@ -55,9 +57,23 @@ app.get('/health', (c) => c.json({ ok: true }))
 app.get('/ledger', (c) => c.json(getLedger()))
 
 if (!config.mock) {
+  const paywall = createPaywall()
   // hcsLedger wraps the paywall, so it runs after the payment has settled.
   app.use('/report/*', hcsLedger)
-  app.use('/report/*', createPaywall())
+  app.use('/report/*', paywall)
+  app.use('/data/*', paywall)
+
+  // Holder data service: paid to the data provider account, bought by Canary.
+  app.get('/data/holders/:tokenId', async (c) => {
+    const tokenId = c.req.param('tokenId')
+    try {
+      const info = await fetchTokenInfo(tokenId)
+      return c.json(await calculateTopHolderShare(tokenId, info.totalSupply))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error'
+      return c.json({ error: 'Could not read holder data', detail: message }, 502)
+    }
+  })
 }
 
 app.get('/report/:tokenId', async (c) => {
