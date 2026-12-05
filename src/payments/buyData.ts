@@ -35,7 +35,7 @@ export async function buyHolderData(tokenId: string): Promise<TopHoldersResult> 
   const cost = config.dataProvider.priceHbar
   console.log(`[DATA] bought for ${cost} HBAR: ${payment.transaction}`)
   recordExpense(`Holder data via x402 (${cost} HBAR) for ${tokenId}`, cost * config.hbarUsdRate)
-  publishPurchase(tokenId, payment.transaction)
+    publishPurchase('holder-data', cost, tokenId, payment.transaction)
 
   return (await res.json()) as TopHoldersResult
 }

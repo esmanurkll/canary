@@ -55,22 +55,26 @@ function publish(entry: object, tokenId: string) {
   )
 }
 
-// A cost: Canary bought data it needs for a report.
-export function publishPurchase(tokenId: string, paymentTx: string) {
+// A cost: Canary bought an input it needs for a report.
+export function publishPurchase(
+  item: 'holder-data' | 'inference',
+  costHbar: number,
+  tokenId: string,
+  paymentTx: string,
+) {
   publish(
     {
       agent: 'canary',
       type: 'purchase',
-      item: 'holder-data',
+      item,
       tokenId,
-      costHbar: config.dataProvider.priceHbar,
+      costHbar,
       paymentTx,
       generatedAt: new Date().toISOString(),
     },
     tokenId,
   )
 }
-
 // Runs around the paywall, so it only writes after a payment has really settled.
 export const hcsLedger: MiddlewareHandler = async (c, next) => {
   await next()
