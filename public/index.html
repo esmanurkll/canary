@@ -137,8 +137,27 @@
       padding-bottom: 1.25rem;
       border-bottom: 1px solid var(--border);
     }
+    .token-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
     .token-title { font-size: 1.35rem; font-weight: 700; }
-    .meta { font-size: 0.82rem; color: var(--muted); margin-top: 0.25rem; }
+    .explorer-pill {
+      font-size: 0.78rem;
+      color: var(--accent);
+      text-decoration: none;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.08);
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .explorer-pill:hover {
+      background: rgba(56, 189, 248, 0.18);
+    }
+    .meta { font-size: 0.82rem; color: var(--muted); margin-top: 0.3rem; }
     .score-pill {
       padding: 0.6rem 1.1rem;
       border-radius: 10px;
@@ -173,11 +192,33 @@
       padding: 0.9rem 1rem;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 1rem;
     }
     .signal-name { font-weight: 600; font-size: 0.95rem; }
     .signal-exp { font-size: 0.84rem; color: var(--muted); margin-top: 0.2rem; }
+    .proof-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-top: 0.5rem;
+    }
+    .proof-link {
+      font-size: 0.76rem;
+      color: var(--accent);
+      text-decoration: none;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      padding: 0.18rem 0.5rem;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .proof-link:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+    }
     .risk-tag {
       font-size: 0.75rem;
       font-weight: 700;
@@ -221,7 +262,12 @@
     <div id="reportCard" class="report-card">
       <div class="report-header">
         <div>
-          <div class="token-title" id="repTokenId"></div>
+          <div class="token-title-row">
+            <div class="token-title" id="repTokenId"></div>
+            <a id="repHashscanLink" class="explorer-pill" target="_blank" rel="noopener noreferrer">
+              HashScan Proof ↗
+            </a>
+          </div>
           <div class="meta" id="repMeta"></div>
         </div>
         <div id="repScore" class="score-pill"></div>
@@ -241,6 +287,32 @@
     function setToken(id) {
       document.getElementById('tokenInput').value = id;
       fetchReport();
+    }
+
+    function buildProofLinks(tokenId, signalName) {
+      const encodedId = encodeURIComponent(tokenId);
+      const hashscanUrl = `https://hashscan.io/testnet/token/${encodedId}`;
+      const normalized = String(signalName || '').toLowerCase();
+      const isHolderSignal = normalized.includes('holder') || normalized.includes('top10');
+
+      const mirrorUrl = isHolderSignal
+        ? `https://testnet.mirrornode.hedera.com/api/v1/tokens/${encodedId}/balances?limit=10&order=desc`
+        : `https://testnet.mirrornode.hedera.com/api/v1/tokens/${encodedId}`;
+
+      const mirrorLabel = isHolderSignal
+        ? 'Mirror Node Balances JSON ↗'
+        : 'Mirror Node Token Keys JSON ↗';
+
+      return `
+        <div class="proof-links">
+          <a class="proof-link" href="${hashscanUrl}" target="_blank" rel="noopener noreferrer">
+            Verify on HashScan ↗
+          </a>
+          <a class="proof-link" href="${mirrorUrl}" target="_blank" rel="noopener noreferrer">
+            ${mirrorLabel}
+          </a>
+        </div>
+      `;
     }
 
     async function fetchReport() {
@@ -276,6 +348,8 @@
 
     function renderReport(report) {
       document.getElementById('repTokenId').textContent = `Token ${report.tokenId}`;
+      document.getElementById('repHashscanLink').href =
+        `https://hashscan.io/testnet/token/${encodeURIComponent(report.tokenId)}`;
       document.getElementById('repMeta').textContent =
         `Generated: ${new Date(report.generatedAt).toLocaleString()} • LLM Cost: $${Number(report.llmCostUsd).toFixed(5)}`;
 
@@ -293,6 +367,7 @@
           <div>
             <div class="signal-name">${s.name} (${s.value})</div>
             <div class="signal-exp">${s.explanation}</div>
+            ${buildProofLinks(report.tokenId, s.name)}
           </div>
           <span class="risk-tag risk-${s.risk}">${s.risk}</span>
         </div>
