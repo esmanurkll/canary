@@ -1,218 +1,123 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Canary — Live Profit & Loss Ledger</title>
+  <title>Canary Ledger & HCS Proof</title>
   <style>
-    :root {
-      --bg: #0b0f19;
-      --card: #131a2a;
-      --border: #1f293d;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --red: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 2rem 1rem;
-    }
-    .container { max-width: 920px; margin: 0 auto; }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 2rem;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--border);
-    }
-    h1 { font-size: 1.5rem; }
-    .subtitle { font-size: 0.85rem; color: var(--muted); margin-top: 0.2rem; }
-    nav a {
-      color: var(--accent);
-      text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 500;
-      padding: 0.45rem 0.85rem;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--card);
-    }
-    nav a:hover { border-color: var(--accent); }
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.75rem;
-    }
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.25rem;
-    }
-    .stat-label { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.4rem; }
-    .stat-value { font-size: 1.65rem; font-weight: 800; }
-    .income { color: var(--green); }
-    .expense { color: var(--red); }
-    .profit { color: var(--accent); }
-    .table-wrap {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow-x: auto;
-    }
-    .table-header {
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .live-dot {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      font-size: 0.8rem;
-      color: var(--green);
-    }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td {
-      text-align: left;
-      padding: 0.85rem 1.25rem;
-      border-bottom: 1px solid var(--border);
-    }
-    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
-    tr:last-child td { border-bottom: none; }
-    .pill {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 0.2rem 0.55rem;
-      border-radius: 6px;
-      text-transform: uppercase;
-    }
-    .pill-income { background: rgba(34, 197, 94, 0.15); color: var(--green); }
-    .pill-expense { background: rgba(239, 68, 68, 0.15); color: var(--red); }
-    .sim-tag {
-      font-size: 0.7rem;
-      background: rgba(148, 163, 184, 0.15);
-      color: var(--muted);
-      padding: 0.15rem 0.4rem;
-      border-radius: 4px;
-      margin-left: 0.4rem;
-    }
-    .empty {
-      padding: 2rem;
-      text-align: center;
-      color: var(--muted);
-    }
+    body { font-family: Arial, sans-serif; margin: 24px; background: #0f172a; color: #f8fafc; }
+    h1 { margin-bottom: 8px; }
+    .sub { color: #94a3b8; margin-bottom: 16px; }
+    .topic-bar { margin-bottom: 20px; padding: 12px; background: #1e293b; border: 1px solid #334155; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; }
+    th, td { padding: 10px 12px; border: 1px solid #334155; text-align: left; font-size: 14px; }
+    th { background: #0f172a; }
+    a { color: #38bdf8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .muted { color: #94a3b8; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Canary Profit Ledger</h1>
-        <div class="subtitle" id="rateInfo">Real-time x402 revenue vs. LLM API costs</div>
-      </div>
-      <nav>
-        <a href="/">← Token Analyzer</a>
-      </nav>
-    </header>
+  <h1>Canary Profit Ledger</h1>
+  <p class="sub">Gelir/gider kayıtları ve Hedera HCS / HashScan kanıt bağlantıları</p>
 
-    <div class="cards">
-      <div class="stat-card">
-        <div class="stat-label">Total Revenue (x402)</div>
-        <div class="stat-value income" id="totalIncome">$0.000000</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Total LLM Expenses</div>
-        <div class="stat-value expense" id="totalExpense">$0.000000</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Net Agent Profit</div>
-        <div class="stat-value profit" id="totalProfit">$0.000000</div>
-      </div>
-    </div>
-
-    <div class="table-wrap">
-      <div class="table-header">
-        <strong>Transaction History</strong>
-        <span class="live-dot"><span class="dot"></span> Auto-refreshing (5s)</span>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Time</th>
-            <th>Type</th>
-            <th>Description</th>
-            <th>HBAR</th>
-            <th>USD</th>
-          </tr>
-        </thead>
-        <tbody id="ledgerBody">
-          <tr><td colspan="6" class="empty">Loading ledger entries...</td></tr>
-        </tbody>
-      </table>
-    </div>
+  <div id="topic-banner" class="topic-bar muted">
+    HCS Konu Bağlantısı: <span id="topic-link-wrap">Yükleniyor...</span>
   </div>
 
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Saat</th>
+        <th>Tür</th>
+        <th>Açıklama</th>
+        <th>HBAR</th>
+        <th>USD</th>
+        <th>HCS / HashScan</th>
+      </tr>
+    </thead>
+    <tbody id="ledger-body">
+      <tr><td colspan="7" class="muted">Kayıtlar yükleniyor...</td></tr>
+    </tbody>
+  </table>
+
   <script>
+    const NETWORK = "testnet";
+
+    function renderTopicBanner(data, rows) {
+      const wrap = document.getElementById("topic-link-wrap");
+      const topicId =
+        (!Array.isArray(data) && (data.hcsTopicId || data.topicId)) ||
+        rows.find((r) => r.hcsTopicId || r.topicId)?.hcsTopicId ||
+        rows.find((r) => r.hcsTopicId || r.topicId)?.topicId;
+
+      if (topicId) {
+        const url = `https://hashscan.io/${NETWORK}/topic/${encodeURIComponent(topicId)}`;
+        wrap.innerHTML = `<a href="${url}" target="_blank" rel="noopener noreferrer">${topicId} (HashScan Topic)</a>`;
+      } else {
+        wrap.textContent = "Henüz HCS Topic ID kaydı görünmüyor";
+      }
+    }
+
+    function buildRowHcsLink(item) {
+      const txId = item.hcsTxId || item.txId || item.consensusTimestamp;
+      const topicId = item.hcsTopicId || item.topicId;
+
+      if (txId) {
+        return {
+          href: `https://hashscan.io/${NETWORK}/transaction/${encodeURIComponent(txId)}`,
+          label: "HashScan Tx"
+        };
+      }
+      if (topicId) {
+        return {
+          href: `https://hashscan.io/${NETWORK}/topic/${encodeURIComponent(topicId)}`,
+          label: `Topic ${topicId}`
+        };
+      }
+      return null;
+    }
+
     async function loadLedger() {
+      const tbody = document.getElementById("ledger-body");
       try {
-        const res = await fetch('/ledger');
+        const res = await fetch("/ledger");
         const data = await res.json();
+        const rows = Array.isArray(data) ? data : (data.entries || []);
 
-        document.getElementById('rateInfo').textContent =
-          `Real-time x402 revenue vs. LLM API costs • Rate: 1 HBAR = $${data.hbarUsdRate}`;
+        renderTopicBanner(data, rows);
 
-        document.getElementById('totalIncome').textContent = `$${data.totals.incomeUsd.toFixed(6)}`;
-        document.getElementById('totalExpense').textContent = `$${data.totals.expenseUsd.toFixed(6)}`;
-
-        const profitEl = document.getElementById('totalProfit');
-        profitEl.textContent = `$${data.totals.profitUsd.toFixed(6)}`;
-        profitEl.style.color = data.totals.profitUsd >= 0 ? '#22c55e' : '#ef4444';
-
-        const tbody = document.getElementById('ledgerBody');
-        if (!data.entries || data.entries.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="6" class="empty">No transactions yet. Run a token report to see live profit tracking!</td></tr>';
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="muted">Henüz defter kaydı yok.</td></tr>';
           return;
         }
 
-        const reversed = [...data.entries].reverse();
-        tbody.innerHTML = reversed.map((e) => `
-          <tr>
-            <td>${e.id}</td>
-            <td>${new Date(e.time).toLocaleTimeString()}</td>
-            <td><span class="pill pill-${e.type}">${e.type}</span></td>
-            <td>
-              ${e.description}
-              ${e.simulated ? '<span class="sim-tag">MOCK</span>' : ''}
-            </td>
-            <td>${e.amountHbar !== null ? `${e.amountHbar} HBAR` : '—'}</td>
-            <td>$${Number(e.amountUsd).toFixed(6)}</td>
-          </tr>
-        `).join('');
+        tbody.innerHTML = rows.map((item) => {
+          const link = buildRowHcsLink(item);
+          const hcsCell = link
+            ? `<a href="${link.href}" target="_blank" rel="noopener noreferrer">${link.label}</a>`
+            : `<span class="muted">${item.simulated ? "Simulated" : "Kayıt yok"}</span>`;
+
+          return `
+            <tr>
+              <td>${item.id ?? ""}</td>
+              <td>${item.time ?? ""}</td>
+              <td>${item.type ?? ""}</td>
+              <td>${item.description ?? ""}</td>
+              <td>${item.amountHbar ?? "-"}</td>
+              <td>${item.amountUsd ?? "-"}</td>
+              <td>${hcsCell}</td>
+            </tr>
+          `;
+        }).join("");
       } catch (err) {
-        console.error('Failed to load ledger:', err);
+        document.getElementById("topic-link-wrap").textContent = "Bağlantı bilgisi alınamadı";
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">/ledger verisi alınamadı.</td></tr>';
       }
     }
 
     loadLedger();
-    setInterval(loadLedger, 5000);
   </script>
 </body>
 </html>
