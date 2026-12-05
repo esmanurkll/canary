@@ -114,4 +114,4 @@ Set `CANARY_URL` to buy from a hosted server instead of the local one. Never com
 
 ## AI usage
 
-To be completed before submission.
+See [AI_USAGE.md](AI_USAGE.md).
