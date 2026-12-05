@@ -247,13 +247,16 @@
     <div class="search-box">
       <label for="tokenInput">Enter Hedera Token ID to generate an on-chain risk report</label>
       <div class="input-row">
-        <input id="tokenInput" type="text" placeholder="e.g. 0.0.456858" value="0.0.456858" />
-        <button id="analyzeBtn" onclick="fetchReport()">Analyze Token</button>
+        <input id="tokenInput" type="text" placeholder="e.g. 0.0.11745646" value="0.0.11745646" />
+        <button id="analyzeBtn" onclick="fetchReport()">Demo: Buy Report</button>
       </div>
       <div class="samples">
-        Try sample testnet/mainnet IDs:
-        <span onclick="setToken('0.0.456858')">0.0.456858</span>
-        <span onclick="setToken('0.0.731861')">0.0.731861</span>
+        Live demo: our team test wallet pays 0.15 testnet HBAR via x402. It is not counted as revenue.
+        Limit: 1 per minute, 10 per day.
+      </div>
+      <div class="samples">
+        Try a sample testnet ID:
+        <span onclick="setToken('0.0.11745646')">0.0.11745646</span>
       </div>
     </div>
 
@@ -286,7 +289,6 @@
   <script>
     function setToken(id) {
       document.getElementById('tokenInput').value = id;
-      fetchReport();
     }
 
     function buildProofLinks(tokenId, signalName) {
@@ -325,11 +327,14 @@
 
       btn.disabled = true;
       reportCard.style.display = 'none';
+      statusBox.style.display = '';
       statusBox.className = 'status loading';
-      statusBox.textContent = `Analyzing ${tokenId} via Hedera Mirror Node & LLM...`;
+      statusBox.textContent = `Buying a report for ${tokenId} via x402. This can take up to a minute...`;
 
       try {
-        const res = await fetch(`/report/${encodeURIComponent(tokenId)}`);
+        let res = await fetch(`/demo/report/${encodeURIComponent(tokenId)}`, { method: 'POST' });
+        // In MOCK mode there is no demo endpoint, so use the simulated report.
+        if (res.status === 404) res = await fetch(`/report/${encodeURIComponent(tokenId)}`);
         const data = await res.json();
 
         if (!res.ok) {
@@ -350,8 +355,18 @@
       document.getElementById('repTokenId').textContent = `Token ${report.tokenId}`;
       document.getElementById('repHashscanLink').href =
         `https://hashscan.io/testnet/token/${encodeURIComponent(report.tokenId)}`;
-      document.getElementById('repMeta').textContent =
-        `Generated: ${new Date(report.generatedAt).toLocaleString()} • LLM Cost: $${Number(report.llmCostUsd).toFixed(5)}`;
+      const meta = document.getElementById('repMeta');
+      meta.textContent =
+        `Generated: ${new Date(report.generatedAt).toLocaleString()} • AI Summary Cost: $${Number(report.llmCostUsd).toFixed(5)} `;
+      if (report.paymentTx) {
+        const link = document.createElement('a');
+        link.className = 'proof-link';
+        link.href = `https://hashscan.io/testnet/transaction/${report.paymentTx}`;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'x402 payment on HashScan ↗';
+        meta.append(link);
+      }
 
       const scoreEl = document.getElementById('repScore');
       scoreEl.textContent = `Risk: ${report.score}/100`;
