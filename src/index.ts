@@ -14,6 +14,7 @@ import { calculateRiskScore } from './analysis/score'
 import { generateSummaryWithCost } from './analysis/summary'
 import { logDecisionToHcs } from './analysis/hcs'
 import type { TokenReport } from './types'
+import { resolveCanary } from './ens'
 
 const app = new Hono()
 
@@ -56,6 +57,18 @@ async function mockReport(tokenId: string): Promise<TokenReport> {
 app.get('/health', (c) => c.json({ ok: true }))
 
 app.get('/ledger', (c) => c.json(getLedger()))
+
+// Canary's identity, read live from ENS.
+app.get('/ens', async (c) => {
+  const name = process.env.ENS_NAME
+  if (!name) return c.json({ error: 'ENS_NAME is not set' }, 404)
+  try {
+    return c.json(await resolveCanary(name))
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error'
+    return c.json({ error: 'Could not resolve ENS name', detail: message }, 502)
+  }
+})
 
 if (!config.mock) {
   const paywall = createPaywall()
