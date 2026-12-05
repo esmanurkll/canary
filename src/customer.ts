@@ -26,7 +26,9 @@ async function main() {
     spendControls: { allowedAssets: true },
   })
 
-  const url = `http://localhost:${config.port}/report/${tokenId}`
+  // CANARY_URL points the agent at a hosted server; the default is the local one.
+  const base = (process.env.CANARY_URL ?? `http://localhost:${config.port}`).replace(/\/$/, '')
+  const url = `${base}/report/${tokenId}`
   console.log(`Requesting ${url}`)
 
   const res = await fetchWithPayment(url)
