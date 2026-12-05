@@ -19,6 +19,7 @@
   },
   "homepage": "https://github.com/esmanurkll/canary#readme",
   "dependencies": {
+    "@hiero-ledger/sdk": "^2.90.1",
     "@hono/node-server": "^2.1.11",
     "@x402/core": "^2.33.0",
     "@x402/fetch": "^2.33.0",

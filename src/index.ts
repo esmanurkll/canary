@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { config } from './config'
 import { createPaywall } from './payments/x402'
 import { getLedger, recordExpense, recordIncome } from './ledger/ledger'
+import { hcsLedger } from './ledger/hcs'
 import { buildReport } from './report'
 import { getMockToken } from './analysis/mock'
 import { calculateRiskScore } from './analysis/score'
@@ -54,6 +55,8 @@ app.get('/health', (c) => c.json({ ok: true }))
 app.get('/ledger', (c) => c.json(getLedger()))
 
 if (!config.mock) {
+  // hcsLedger wraps the paywall, so it runs after the payment has settled.
+  app.use('/report/*', hcsLedger)
   app.use('/report/*', createPaywall())
 }
 

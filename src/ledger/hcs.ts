@@ -1,0 +1,81 @@
+import { createHash } from 'node:crypto'
+import { Client, PrivateKey, TopicMessageSubmitTransaction } from '@hiero-ledger/sdk'
+import type { MiddlewareHandler } from 'hono'
+import { config } from '../config'
+import { recordExpense } from './ledger'
+import type { TokenReport } from '../types'
+
+const topicId = process.env.HCS_TOPIC_ID ?? ''
+const mirrorUrl = 'https://testnet.mirrornode.hedera.com'
+
+type Payment = { success: boolean; payer: string; transaction: string }
+
+// Reads the fee Canary actually paid for a transaction from the Mirror Node.
+async function readFeeHbar(transactionId: string): Promise<number | null> {
+  const [account, time] = transactionId.split('@')
+  const id = `${account}-${time.replace('.', '-')}`
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    const res = await fetch(`${mirrorUrl}/api/v1/transactions/${id}`)
+    if (!res.ok) continue
+    const data = (await res.json()) as { transactions?: { charged_tx_fee: number }[] }
+    const fee = data.transactions?.[0]?.charged_tx_fee
+    if (fee !== undefined) return fee / 100_000_000
+  }
+  return null
+}
+
+// Writes one sale (income, cost and decision data) to Canary's public HCS topic.
+async function publishSale(report: TokenReport, body: string, payment: Payment) {
+  const key = PrivateKey.fromStringECDSA(config.hedera.privateKey.replace(/^0x/, ''))
+  const client = Client.forTestnet().setOperator(config.hedera.accountId, key)
+
+  try {
+    const message = JSON.stringify({
+      agent: 'canary',
+      type: 'sale',
+      tokenId: report.tokenId,
+      score: report.score,
+      incomeHbar: config.reportPriceHbar,
+      payer: payment.payer,
+      paymentTx: payment.transaction,
+      llmCostUsd: report.llmCostUsd,
+      reportHash: createHash('sha256').update(body).digest('hex'),
+      generatedAt: report.generatedAt,
+    })
+    const response = await new TopicMessageSubmitTransaction()
+      .setTopicId(topicId)
+      .setMessage(message)
+      .execute(client)
+    await response.getReceipt(client)
+    console.log(`[HCS] sale written: https://hashscan.io/testnet/topic/${topicId}`)
+
+    const feeHbar = await readFeeHbar(response.transactionId.toString())
+    if (feeHbar !== null) {
+      recordExpense(`HCS ledger fee (${feeHbar} HBAR) for ${report.tokenId}`, feeHbar * config.hbarUsdRate)
+    }
+  } finally {
+    client.close()
+  }
+}
+
+// Runs around the paywall, so it only writes after a payment has really settled.
+export const hcsLedger: MiddlewareHandler = async (c, next) => {
+  await next()
+  if (config.mock || !topicId || c.res.status !== 200) return
+
+  try {
+    const header = c.res.headers.get('payment-response')
+    if (!header) return
+    const payment = JSON.parse(Buffer.from(header, 'base64').toString()) as Payment
+    if (!payment.success) return
+
+    const body = await c.res.clone().text()
+    // Not awaited: the customer does not wait for the ledger write.
+    void publishSale(JSON.parse(body) as TokenReport, body, payment).catch((err) =>
+      console.error('[HCS] not written:', err.message ?? err),
+    )
+  } catch (err) {
+    console.error('[HCS] could not read the payment:', err)
+  }
+}
