@@ -75,6 +75,7 @@ export function publishPurchase(
     tokenId,
   )
 }
+
 // Runs around the paywall, so it only writes after a payment has really settled.
 export const hcsLedger: MiddlewareHandler = async (c, next) => {
   await next()
@@ -97,6 +98,8 @@ export const hcsLedger: MiddlewareHandler = async (c, next) => {
         score: report.score,
         incomeHbar: config.reportPriceHbar,
         payer: payment.payer,
+        // Sales paid by our own customer wallet are not outside revenue.
+        teamWallet: payment.payer === config.customer.accountId,
         paymentTx: payment.transaction,
         llmCostUsd: report.llmCostUsd,
         reportHash: createHash('sha256').update(body).digest('hex'),
