@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-         "dev": "tsx src/index.ts",
+    "dev": "tsx src/index.ts",
     "start": "tsx src/index.ts"
   },
   "repository": {
@@ -27,7 +27,8 @@
     "@x402/hedera": "^2.33.0",
     "@x402/hono": "^2.33.0",
     "dotenv": "^18.0.10",
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "viem": "^2.58.10"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
