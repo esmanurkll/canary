@@ -106,7 +106,7 @@ Canary is named `canaryrisk.eth` (ENSv2 on Sepolia). Its text records publish th
 
 - Testnet only; HBAR here has no real value.
 - Payments from our own customer wallet are not revenue. Newer HCS sale entries mark them with `teamWallet: true`; earlier entries were also paid by that wallet.
-- - One outside customer (account `0.0.11750942`, not a team wallet) has bought a report: [HashScan](https://hashscan.io/testnet/transaction/0.0.9185802@1796507769.966666679). More outside customers have not been recorded yet.
+- One outside customer (account `0.0.11750942`, not a team wallet) has bought a report: [HashScan](https://hashscan.io/testnet/transaction/0.0.9185802@1796507769.966666679). More outside customers have not been recorded yet.
 - The in-memory ledger and demo limits reset when the server restarts. HCS entries remain.
 - A separate SHA-256 audit-hash log in `src/analysis/hcs.ts` is still simulated.
 - Holder concentration is computed from up to 100 balances returned by the Mirror Node.
