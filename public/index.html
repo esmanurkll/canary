@@ -247,6 +247,20 @@
     .risk-low { background: rgba(34, 197, 94, 0.15); color: var(--low); }
     .risk-medium { background: rgba(245, 158, 11, 0.15); color: var(--medium); }
     .risk-high { background: rgba(239, 68, 68, 0.15); color: var(--high); }
+    .ens-card {
+      display: none;
+      background: var(--card);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.88rem;
+    }
+    .ens-card-title { font-weight: 700; margin-bottom: 0.5rem; }
+    .ens-card-title span { color: var(--muted); font-weight: 500; font-size: 0.8rem; margin-left: 0.4rem; }
+    .ens-row { display: flex; gap: 0.75rem; padding: 0.2rem 0; flex-wrap: wrap; }
+    .ens-key { color: var(--muted); min-width: 130px; }
+    .ens-row a { color: var(--accent); }
   </style>
 </head>
 <body>
@@ -260,6 +274,14 @@
         <a href="/ledger.html">Live Profit Ledger →</a>
       </nav>
     </header>
+
+    <div id="ensCard" class="ens-card">
+      <div class="ens-card-title">Agent identity <span>read live from ENS (Sepolia)</span></div>
+      <div class="ens-row"><span class="ens-key">ENS name</span><a id="ensName" target="_blank" rel="noopener noreferrer"></a></div>
+      <div class="ens-row"><span class="ens-key">Payment account</span><span id="ensAccount"></span></div>
+      <div class="ens-row"><span class="ens-key">Network</span><span id="ensNetwork"></span></div>
+      <div class="ens-row"><span class="ens-key">Report endpoint</span><span id="ensEndpoint"></span></div>
+    </div>
 
     <div class="search-box">
       <label for="tokenInput">Enter Hedera Token ID to generate an on-chain risk report</label>
@@ -304,6 +326,25 @@
   </div>
 
   <script>
+    async function loadEns() {
+      try {
+        const res = await fetch('/ens');
+        if (!res.ok) return;
+        const ens = await res.json();
+        if (!ens.name) return;
+        const link = document.getElementById('ensName');
+        link.textContent = ens.name;
+        link.href = `https://sepolia.app.ens.domains/${encodeURIComponent(ens.name)}`;
+        document.getElementById('ensAccount').textContent = ens.hederaAccount || '-';
+        document.getElementById('ensNetwork').textContent = ens.network || '-';
+        document.getElementById('ensEndpoint').textContent = ens.endpoint || '-';
+        document.getElementById('ensCard').style.display = 'block';
+      } catch (err) {
+        console.error('ENS lookup failed:', err);
+      }
+    }
+    loadEns();
+
     function setToken(id) {
       document.getElementById('tokenInput').value = id;
     }
