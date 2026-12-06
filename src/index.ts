@@ -6,6 +6,7 @@ import { createPaywall } from './payments/x402'
 import { demoBuyReport, takeDemoSlot } from './payments/demoBuy'
 import { getLedger, recordExpense, recordIncome } from './ledger/ledger'
 import { hcsLedger } from './ledger/hcs'
+import { restoreLedgerFromHcs } from './ledger/restore'
 import { buildReport } from './report'
 import { getMockToken } from './analysis/mock'
 import { fetchTokenInfo } from './analysis/tokenInfo'
@@ -141,7 +142,14 @@ app.get('/report/:tokenId', async (c) => {
 
 app.use('/*', serveStatic({ root: './public' }))
 
-serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`Canary is running on http://localhost:${info.port}`)
-  if (config.mock) console.log('MOCK mode: payments are simulated')
-})
+// Rebuild the ledger from the public HCS topic first, then start serving.
+restoreLedgerFromHcs()
+  .catch((err) =>
+    console.error('[Ledger] could not restore from HCS:', err instanceof Error ? err.message : err),
+  )
+  .finally(() => {
+    serve({ fetch: app.fetch, port: config.port }, (info) => {
+      console.log(`Canary is running on http://localhost:${info.port}`)
+      if (config.mock) console.log('MOCK mode: payments are simulated')
+    })
+  })

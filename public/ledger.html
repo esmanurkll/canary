@@ -55,6 +55,11 @@
       <div class="stat-card"><div class="stat-label">Total Expenses</div><div class="stat-value expense" id="totalExpense">$0.000000</div></div>
       <div class="stat-card"><div class="stat-label">Net Agent Profit</div><div class="stat-value profit" id="totalProfit">$0.000000</div></div>
       <div class="stat-card"><div class="stat-label">Team demo (not revenue)</div><div class="stat-value team" id="totalTeam">$0.000000</div></div>
+      <div class="stat-card"><div class="stat-label">Margin per report (price − avg. cost)</div><div class="stat-value profit" id="unitMargin">$0.000000</div><div class="subtitle" id="unitDetail"></div></div>
+    </div>
+    <div class="subtitle" style="margin:-0.75rem 0 1.5rem;">
+      Total expenses include every test run by the team, and the ledger is rebuilt from the public HCS topic when the server starts.
+      Each report sells for the same price, so the margin shows what one outside sale earns after its costs.
     </div>
 
     <div class="table-wrap">
@@ -91,6 +96,17 @@
         set('totalProfit', usd(data.totals.profitUsd));
         document.getElementById('totalProfit').style.color =
           data.totals.profitUsd >= 0 ? '#22c55e' : '#ef4444';
+
+        const sales = data.entries.filter((e) => e.type === 'income');
+        if (sales.length > 0) {
+          const price = sales[sales.length - 1].amountUsd;
+                    const costedReports = data.entries.filter((e) => e.description.startsWith('LLM summary')).length || sales.length;
+          const avgCost = data.totals.expenseUsd / costedReports;
+          const margin = price - avgCost;
+          set('unitMargin', usd(margin));
+          set('unitDetail', `price ${usd(price)} − avg. cost ${usd(avgCost)} (${((margin / price) * 100).toFixed(0)}% margin, ${costedReports} fully costed reports)`);
+          document.getElementById('unitMargin').style.color = margin >= 0 ? '#22c55e' : '#ef4444';
+        }
 
         const tbody = document.getElementById('ledgerBody');
         if (data.entries.length === 0) {

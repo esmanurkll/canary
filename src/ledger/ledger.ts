@@ -18,6 +18,13 @@ function round(n: number): number {
   return Number(n.toFixed(6))
 }
 
+// Puts back an entry that was read from the public HCS topic (see restore.ts).
+export function restoreEntry(entry: Omit<LedgerEntry, 'id'>): LedgerEntry {
+  const restored: LedgerEntry = { id: nextId++, ...entry }
+  entries.push(restored)
+  return restored
+}
+
 export function recordIncome(
   description: string,
   amountHbar: number,
