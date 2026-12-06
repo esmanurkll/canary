@@ -98,11 +98,15 @@ Set `CANARY_URL` to buy from a hosted server instead of the local one. Never com
 | Canary pays for holder data | [HashScan](https://hashscan.io/testnet/transaction/1796490511.758088128) |
 | Canary pays Rhizo | [HashScan](https://hashscan.io/testnet/transaction/1796492274.182905478) |
 
+## ENS identity
+
+Canary is named `canaryrisk.eth` (ENSv2 on Sepolia). Its text records publish the report endpoint, the payment account and the network. The web page shows this identity, and `GET /ens` returns it, both read live from ENS. With `ENS_NAME=canaryrisk.eth` set, the customer agent finds Canary by name only and refuses to pay if the payment account in the offer does not match the ENS record. Set `TEAM_DEMO=1` for purchases made with the team wallet so they are not counted as revenue. Live: https://canary-lh10.onrender.com/ens
+
 ## Current limitations
 
 - Testnet only; HBAR here has no real value.
 - Payments from our own customer wallet are not revenue. Newer HCS sale entries mark them with `teamWallet: true`; earlier entries were also paid by that wallet.
-- No revenue from an outside customer has been recorded yet.
+- - One outside customer (account `0.0.11750942`, not a team wallet) has bought a report: [HashScan](https://hashscan.io/testnet/transaction/0.0.9185802@1796507769.966666679). More outside customers have not been recorded yet.
 - The in-memory ledger and demo limits reset when the server restarts. HCS entries remain.
 - A separate SHA-256 audit-hash log in `src/analysis/hcs.ts` is still simulated.
 - Holder concentration is computed from up to 100 balances returned by the Mirror Node.
