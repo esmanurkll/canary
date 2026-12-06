@@ -29,7 +29,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 2rem;
+      margin-bottom: 1.5rem;
       padding-bottom: 1rem;
       border-bottom: 1px solid var(--border);
     }
@@ -54,6 +54,56 @@
       background: var(--card);
     }
     nav a:hover { border-color: var(--accent); }
+    .ens-card {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.35rem;
+      margin-bottom: 1.5rem;
+    }
+    .ens-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 0.6rem;
+    }
+    .ens-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .ens-name-pill {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #a5f3fc;
+      background: rgba(14, 116, 144, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+    }
+    .ens-details {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      align-items: center;
+    }
+    .ens-details strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .ens-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .ens-link:hover {
+      text-decoration: underline;
+    }
     .search-box {
       background: var(--card);
       border: 1px solid var(--border);
@@ -247,20 +297,6 @@
     .risk-low { background: rgba(34, 197, 94, 0.15); color: var(--low); }
     .risk-medium { background: rgba(245, 158, 11, 0.15); color: var(--medium); }
     .risk-high { background: rgba(239, 68, 68, 0.15); color: var(--high); }
-    .ens-card {
-      display: none;
-      background: var(--card);
-      border: 1px solid rgba(56, 189, 248, 0.32);
-      border-radius: 12px;
-      padding: 1rem 1.25rem;
-      margin-bottom: 1.5rem;
-      font-size: 0.88rem;
-    }
-    .ens-card-title { font-weight: 700; margin-bottom: 0.5rem; }
-    .ens-card-title span { color: var(--muted); font-weight: 500; font-size: 0.8rem; margin-left: 0.4rem; }
-    .ens-row { display: flex; gap: 0.75rem; padding: 0.2rem 0; flex-wrap: wrap; }
-    .ens-key { color: var(--muted); min-width: 130px; }
-    .ens-row a { color: var(--accent); }
   </style>
 </head>
 <body>
@@ -275,13 +311,20 @@
       </nav>
     </header>
 
-    <div id="ensCard" class="ens-card">
-      <div class="ens-card-title">Agent identity <span>read live from ENS (Sepolia)</span></div>
-      <div class="ens-row"><span class="ens-key">ENS name</span><a id="ensName" target="_blank" rel="noopener noreferrer"></a></div>
-      <div class="ens-row"><span class="ens-key">Payment account</span><span id="ensAccount"></span></div>
-      <div class="ens-row"><span class="ens-key">Network</span><span id="ensNetwork"></span></div>
-      <div class="ens-row"><span class="ens-key">Report endpoint</span><span id="ensEndpoint"></span></div>
-    </div>
+    <section id="ensCard" class="ens-card" aria-label="ENS Identity">
+      <div class="ens-card-top">
+        <div class="ens-title">ENS Identity</div>
+        <span id="ensNameBadge" class="ens-name-pill"></span>
+      </div>
+      <div class="ens-details">
+        <div>Name: <strong id="ensNameVal">-</strong></div>
+        <div>Hedera Account: <strong id="ensAccountVal">-</strong></div>
+        <div>Network: <strong id="ensNetworkVal">-</strong></div>
+        <div id="ensUrlWrap">
+          <a id="ensUrlLink" class="ens-link" target="_blank" rel="noopener noreferrer">ENS Explorer ↗</a>
+        </div>
+      </div>
+    </section>
 
     <div class="search-box">
       <label for="tokenInput">Enter Hedera Token ID to generate an on-chain risk report</label>
@@ -326,27 +369,53 @@
   </div>
 
   <script>
-    async function loadEns() {
-      try {
-        const res = await fetch('/ens');
-        if (!res.ok) return;
-        const ens = await res.json();
-        if (!ens.name) return;
-        const link = document.getElementById('ensName');
-        link.textContent = ens.name;
-        link.href = `https://sepolia.app.ens.domains/${encodeURIComponent(ens.name)}`;
-        document.getElementById('ensAccount').textContent = ens.hederaAccount || '-';
-        document.getElementById('ensNetwork').textContent = ens.network || '-';
-        document.getElementById('ensEndpoint').textContent = ens.endpoint || '-';
-        document.getElementById('ensCard').style.display = 'block';
-      } catch (err) {
-        console.error('ENS lookup failed:', err);
-      }
-    }
-    loadEns();
-
     function setToken(id) {
       document.getElementById('tokenInput').value = id;
+    }
+
+    function hideEnsCard() {
+      const card = document.getElementById('ensCard');
+      if (card) card.style.display = 'none';
+    }
+
+    async function loadEnsIdentity() {
+      const card = document.getElementById('ensCard');
+      try {
+        const res = await fetch('/ens', { cache: 'no-store' });
+        if (!res.ok) {
+          hideEnsCard();
+          return;
+        }
+        const data = await res.json();
+        const name = data && typeof data.name === 'string' ? data.name.trim() : '';
+        const hederaAccount = data && typeof data.hederaAccount === 'string' ? data.hederaAccount.trim() : '';
+        const network = data && typeof data.network === 'string' ? data.network.trim() : '';
+        const url = data && typeof data.url === 'string' ? data.url.trim() : '';
+
+        if (!name && !hederaAccount && !url) {
+          hideEnsCard();
+          return;
+        }
+
+        document.getElementById('ensNameBadge').textContent = name || 'ENS Verified';
+        document.getElementById('ensNameVal').textContent = name || '-';
+        document.getElementById('ensAccountVal').textContent = hederaAccount || '-';
+        document.getElementById('ensNetworkVal').textContent = network || '-';
+
+        const urlWrap = document.getElementById('ensUrlWrap');
+        const urlLink = document.getElementById('ensUrlLink');
+        if (url) {
+          urlLink.href = url;
+          urlLink.textContent = `${url} ↗`;
+          urlWrap.style.display = '';
+        } else {
+          urlWrap.style.display = 'none';
+        }
+
+        card.style.display = 'block';
+      } catch (_err) {
+        hideEnsCard();
+      }
     }
 
     function buildProofLinks(tokenId, signalName) {
@@ -473,6 +542,8 @@
 
       document.getElementById('reportCard').style.display = 'block';
     }
+
+    loadEnsIdentity();
   </script>
 </body>
 </html>
