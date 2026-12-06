@@ -295,9 +295,83 @@
       100% { opacity: 1; transform: translateX(0); }
     }
     @media (prefers-reduced-motion: reduce) { #splash { display: none; } }
+
+    [data-theme="light"] {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --border: #dbe3ee;
+      --text: #0f172a;
+      --muted: #5b6b82;
+      --accent: #0369a1;
+    }
+    [data-theme="light"] button { color: #ffffff; }
+    [data-theme="light"] .ens-pill { color: #0e7490; background: rgba(14, 116, 144, 0.12); }
+    [data-theme="light"] .status.error { color: #b91c1c; }
+    [data-theme="light"] .search-box:hover, [data-theme="light"] .ens-card:hover { border-color: #b6c4d8; }
+    body, .search-box, .ens-card, .report-card, .signal-item, .summary-box, input, nav a { transition: background-color 0.25s ease, color 0.25s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+    .header-right { display: flex; align-items: center; gap: 0.6rem; }
+    button.theme-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    button.theme-btn:hover { border-color: var(--accent); }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1.5rem; }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem 1.1rem;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.25rem; }
+    .stat-value { font-size: 1.35rem; font-weight: 800; }
+    .stat-income { color: var(--low); }
+    .stat-expense { color: var(--high); }
+    .stat-profit { color: var(--accent); }
+    .stats-note { font-size: 0.78rem; color: var(--muted); margin: -0.9rem 0 1.5rem; }
+    .stats-note a { color: var(--accent); }
+    .how { margin-top: 2rem; }
+    .how h2 { font-size: 1rem; color: var(--muted); margin-bottom: 0.85rem; }
+    .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+    .how-step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      font-size: 0.86rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .how-step b { display: block; color: var(--text); margin: 0.35rem 0 0.25rem; font-size: 0.95rem; }
+    .how-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 1.6rem; height: 1.6rem; border-radius: 50%;
+      background: rgba(56, 189, 248, 0.15); color: var(--accent);
+      font-weight: 800; font-size: 0.85rem;
+    }
+    footer.site-footer {
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem;
+      font-size: 0.82rem; color: var(--muted);
+    }
+    footer.site-footer a { color: var(--accent); text-decoration: none; }
+    footer.site-footer a:hover { text-decoration: underline; }
+    @media (max-width: 640px) {
+      .stats, .how-grid { grid-template-columns: 1fr; }
+      header { flex-wrap: wrap; gap: 0.75rem; }
+    }
   </style>
 </head>
 <body>
+  <script>
+    try { if (localStorage.getItem('canaryTheme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}
+  </script>
   <div id="splash">
     <div class="splash-stage">
       <div class="splash-open"><img src="/logo-open.png" alt="" /></div>
@@ -321,10 +395,20 @@
         <h1>Canary</h1>
         <span class="badge">Hedera x402 Agent</span>
       </div>
-      <nav>
-        <a href="/ledger.html">Live Profit Ledger →</a>
-      </nav>
+      <div class="header-right">
+        <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()">Light mode</button>
+        <nav>
+          <a href="/ledger.html">Live Profit Ledger →</a>
+        </nav>
+      </div>
     </header>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Revenue (outside customers)</div><div class="stat-value stat-income" id="statIncome">-</div></div>
+      <div class="stat"><div class="stat-label">Expenses</div><div class="stat-value stat-expense" id="statExpense">-</div></div>
+      <div class="stat"><div class="stat-label">Net agent profit</div><div class="stat-value stat-profit" id="statProfit">-</div></div>
+    </div>
+    <div class="stats-note">Live from the agent's ledger. Team test payments are listed but not counted as revenue. <a href="/ledger.html">Open full ledger</a></div>
 
     <div id="ensCard" class="ens-card">
       <div class="ens-card-title">Agent identity <span>read live from ENS (Sepolia)</span></div>
@@ -374,6 +458,23 @@
       <h3>Risk Signals</h3>
       <div id="repSignals" class="signals"></div>
     </div>
+
+    <section class="how">
+      <h2>How it works</h2>
+      <div class="how-grid">
+        <div class="how-step"><span class="how-num">1</span><b>Find the agent</b>A customer agent resolves canaryrisk.eth on ENS and reads the payment account, network and endpoint. It refuses to pay if the account does not match.</div>
+        <div class="how-step"><span class="how-num">2</span><b>Pay per report</b>The customer pays 0.15 testnet HBAR through x402 on Hedera and receives an on-chain token risk report with proof links.</div>
+        <div class="how-step"><span class="how-num">3</span><b>Earn and prove</b>Canary pays for its own inputs (holder data and AI), then logs every payment to a Hedera Consensus Service topic, so profit is publicly verifiable.</div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <a href="https://github.com/esmanurkll/canary" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://hashscan.io/testnet/topic/0.0.11747863" target="_blank" rel="noopener noreferrer">HCS ledger on HashScan</a>
+      <a href="https://sepolia.app.ens.domains/canaryrisk.eth" target="_blank" rel="noopener noreferrer">canaryrisk.eth</a>
+      <a href="/ledger.html">Live profit ledger</a>
+      <span>Built for ETHGlobal Agentic Markets</span>
+    </footer>
   </div>
 
   <script>
@@ -395,6 +496,35 @@
       }
     }
     loadEns();
+
+    function applyThemeLabel() {
+      const light = document.documentElement.getAttribute('data-theme') === 'light';
+      document.getElementById('themeBtn').textContent = light ? 'Dark mode' : 'Light mode';
+    }
+    function toggleTheme() {
+      const light = document.documentElement.getAttribute('data-theme') === 'light';
+      if (light) document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', 'light');
+      try { localStorage.setItem('canaryTheme', light ? 'dark' : 'light'); } catch (e) {}
+      applyThemeLabel();
+    }
+    applyThemeLabel();
+
+    function usd(n) { return '$' + Number(n || 0).toFixed(4); }
+    async function loadStats() {
+      try {
+        const res = await fetch('/ledger');
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById('statIncome').textContent = usd(data.totals.incomeUsd);
+        document.getElementById('statExpense').textContent = usd(data.totals.expenseUsd);
+        document.getElementById('statProfit').textContent = usd(data.totals.profitUsd);
+      } catch (err) {
+        console.error('Ledger stats failed:', err);
+      }
+    }
+    loadStats();
+    setInterval(loadStats, 10000);
 
     function setToken(id) {
       document.getElementById('tokenInput').value = id;
