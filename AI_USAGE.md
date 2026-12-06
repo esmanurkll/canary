@@ -14,7 +14,7 @@ Canary was built by Esmanur and Mavile during ETHGlobal Agentic Markets 2026 (De
 - Decided the demo limits and which prizes to apply for.
 
 ## Where AI was used
-- **Claude (Esmanur):** much of the code in src/ and the demo button, debugging, planning and documentation.
+-- **Claude (Esmanur):** much of the code in src/ (including the ENS lookup in src/ens.ts and the ENS-aware customer agent) and the demo button, the ENS identity card on the web page, debugging, planning and documentation.
 - **Gemini (Mavile):** much of the code in src/analysis/ and public/, debugging, logo and cover images (idea by the team).
 
 The initial project skeleton was also created with AI assistance.
